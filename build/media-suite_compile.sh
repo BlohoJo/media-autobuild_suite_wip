@@ -2594,6 +2594,12 @@ if [[ $ffmpeg != no ]]; then
         enabled audiotoolbox && do_addOption --extra-libs=-lAudioToolboxWrapper && do_addOption --disable-outdev=audiotoolbox &&
             do_addOption FFMPEG_OPTS_SHARED --extra-libs=-lAudioToolboxWrapper && do_addOption FFMPEG_OPTS_SHARED --disable-outdev=audiotoolbox &&
             sed -ri "s/enabled audiotoolbox && check_apple_framework.*/enable audiotoolbox/g" configure
+        # ffmpeg only maps iLBC / MS-GSM to AudioToolbox format IDs when MAC_OS_X_VERSION_MIN_REQUIRED >= 1060
+        # (libavcodec/audiotoolbox{enc,dec}.c), which is never defined on Windows. The codecs are still
+        # registered, but using them hits av_assert0("Invalid codec ID!") and aborts the process
+        # (STATUS_STACK_BUFFER_OVERRUN). Drop them so ffmpeg does not advertise encoders/decoders that crash.
+        enabled audiotoolbox && do_addOption --disable-encoder=ilbc_at --disable-decoder=ilbc_at,gsm_ms_at &&
+            do_addOption FFMPEG_OPTS_SHARED --disable-encoder=ilbc_at --disable-decoder=ilbc_at,gsm_ms_at
 
         if enabled gmp; then
             do_pacman_install gmp
