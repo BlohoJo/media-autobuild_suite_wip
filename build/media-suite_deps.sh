@@ -2,7 +2,11 @@
 # shellcheck disable=SC2034
 
 # Dependency References
-SOURCE_REPO_ASTCENC=https://github.com/ARM-software/astc-encoder.git
+# Pin astc-encoder to 5.7.1: git master (post-5.7.1) added a row_stride field
+# to struct astcenc_image that ffmpeg's libastcdec/libastcenc wrappers do not
+# initialise, causing segfaults (STATUS_ACCESS_VIOLATION on Windows).  Remove
+# the #tag pin once ffmpeg merges the zero-init fix upstream.
+SOURCE_REPO_ASTCENC=https://github.com/ARM-software/astc-encoder.git#tag=5.7.1
 SOURCE_REPO_ANGLE=https://chromium.googlesource.com/angle/angle
 SOURCE_REPO_ARIBB24=https://github.com/nkoriyama/aribb24.git
 SOURCE_REPO_ARIBCAPTION=https://github.com/xqq/libaribcaption.git
