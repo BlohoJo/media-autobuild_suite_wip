@@ -3062,6 +3062,14 @@ if [[ $vlc = y ]] && pc_exists libavcodec libavformat libswscale; then
         # exist". Only install the jars when libbluray actually produced them.
         grep_or_sed "import\('fs'\).exists" modules/access/meson.build \
             "/^ *if host_system == 'windows'\$/{N;/# BD-J JAR/s|'windows'|'windows' and import('fs').exists(libbluray_dep.get_variable(pkgconfig: 'prefix') / 'share/java/libbluray-j2se-' + libbluray_dep.version() + '.jar')|}"
+        # transcode/pcr_sync.c caches a pointer to the current PCR event per ES (last_pcr_event), but
+        # when one ES consumes and frees that event the other ESes' cached pointers are left dangling.
+        # Their next output frame then reads freed memory and frees the event again, which the Windows
+        # heap reports as 0xC0000374 STATUS_HEAP_CORRUPTION (or 0xC0000005) inside
+        # libstream_out_transcode_plugin.dll during Del -> Send -> vlc_pcr_sync_SignalFrameOutput, i.e.
+        # every audio+video transcode crashes on exit. Clear the stale references before freeing.
+        grep_or_sed 'last_pcr_event == pcr_event' modules/stream_out/transcode/pcr_sync.c \
+            '/^return_pcr:$/a\    /* mabs: other ES may still cache this event in last_pcr_event; drop those references\n     * before freeing it, otherwise their next output frame hits a use-after-free + double free\n     * (vlc.exe 0xC0000374 / 0xC0000005 in Del -> Send -> vlc_pcr_sync_SignalFrameOutput). */\n    for (size_t i = 0; i < pcr_sync->es_data.size; ++i)\n        if (pcr_sync->es_data.data[i].last_pcr_event == pcr_event)\n            pcr_sync->es_data.data[i].last_pcr_event = pcr_event_NextEntry(\&pcr_sync->pcr_events, pcr_event);'
         _qt=$(cygpath -m "$MINGW_PREFIX/qt6-static") _qtconf=$(cygpath -m "$PWD")/qt.conf
         printf '%s\n' '[Paths]' "Prefix=$_qt" Headers=include/qt6 {Arch,Host,}Data=share/qt6 \
             {Host,}LibraryExecutables=share/qt6/bin Plugins=share/qt6/plugins \
